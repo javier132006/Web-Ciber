@@ -1,0 +1,44 @@
+<!doctype html><meta charset="utf-8"><title>Pruebas funcionales - Ondas</title>
+<style>body{font:14px monospace;padding:20px;background:#0b1020;color:#e6edf7}.ok{color:#7CFF9B}.ko{color:#ff7d8b}</style>
+<h2>Pruebas de funcionamiento normal</h2><pre id="out"></pre>
+<iframe id="app" style="width:1000px;height:500px;border:0;visibility:hidden"></iframe>
+<script>
+// Comprueba que la aplicación sigue funcionando igual después de aplicar las mejoras de seguridad.
+const out = document.getElementById('out'), app = document.getElementById('app');
+const log = (ok, msg) => out.innerHTML += `<span class="${ok ? 'ok' : 'ko'}">${ok ? 'PASS' : 'FAIL'}</span> ${msg}\n`;
+const wait = ms => new Promise(r => setTimeout(r, ms));
+let n = 0;
+const load = url => new Promise(r => { app.onload = () => r(); app.src = url.replace('index.html', 'index.html?run=' + (++n)); });
+const $ = sel => app.contentDocument.querySelector(sel);
+(async () => {
+  localStorage.clear();
+  // 1) Inicio de sesión con la cuenta de prueba
+  await load('../index.html'); await wait(400);
+  $('#username').value = 'ana'; $('#password').value = 'ana123';
+  $('#login-form').requestSubmit(); await wait(400);
+  log(JSON.parse(localStorage.getItem('ondas_session') || '{}').user === 'ana', 'Inicio de sesión con ana / ana123');
+  log(/Buenas, ana/.test($('h1')?.textContent || ''), 'Se muestra la página de inicio del usuario');
+  // 2) Contraseña incorrecta
+  localStorage.removeItem('ondas_session');
+  await load('../index.html'); await wait(400);
+  $('#username').value = 'ana'; $('#password').value = 'mal';
+  $('#login-form').requestSubmit(); await wait(400);
+  log(!localStorage.getItem('ondas_session'), 'Una contraseña incorrecta no inicia sesión');
+  localStorage.setItem('ondas_session', JSON.stringify({ id: 2, user: 'ana', role: 'user' }));
+  // 3) Búsqueda normal
+  await load('../index.html#q=luz'); await wait(400);
+  log(/resultado/.test($('.result-label')?.textContent || ''), 'La búsqueda devuelve resultados');
+  // 4) Crear playlist con caracteres especiales (deben verse tal cual)
+  await load('../index.html#biblioteca'); await wait(400);
+  $('#playlist-name').value = 'Rock & Pop <2026>'; $('#playlist-form').requestSubmit(); await wait(400);
+  const names = [...app.contentDocument.querySelectorAll('.playlist-card strong')].map(e => e.textContent);
+  log(names.includes('Rock & Pop <2026>'), 'Se crea una playlist y su nombre se ve literal');
+  // 5) Perfil propio y panel de administración denegado a un usuario normal
+  await load('../index.html#perfil=2'); await wait(400);
+  log(($('#profile-bio')?.textContent || '').length > 0, 'El perfil muestra la biografía');
+  await load('../index.html#admin'); await wait(400);
+  log(/Acceso denegado/.test($('h1')?.textContent || ''), 'Un usuario normal no ve el panel de administración');
+  localStorage.clear();
+  document.title = out.textContent.includes('FAIL') ? 'FAIL' : 'ALL PASS';
+})();
+</script>

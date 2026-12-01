@@ -26,6 +26,11 @@ const load = url => new Promise(r => { app.onload = () => r(); app.src = url.rep
   await load('../index.html#perfil=2'); await wait(400);
   log(!app.contentDocument.getElementById('pwn'), 'Perfil no inyecta HTML (bio)');
   log(!window.__xss, 'No se ha ejecutado ningún manejador onerror');
+  // 4) CSP: aunque se colara HTML sin escapar, el manejador inline no se debe ejecutar
+  const doc = app.contentDocument;
+  log(!!doc.querySelector('meta[http-equiv="Content-Security-Policy"]'), 'La página declara una Content-Security-Policy');
+  doc.body.insertAdjacentHTML('beforeend', '<img src=x onerror=window.top.__csp=1>'); await wait(400);
+  log(!window.__csp, 'La CSP bloquea un onerror inyectado directamente en el DOM');
   localStorage.clear();
   document.title = out.textContent.includes('FAIL') ? 'FAIL' : 'ALL PASS';
 })();
